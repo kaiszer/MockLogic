@@ -104,6 +104,24 @@ export const createElement = (type: UIElementType): UIElement => {
     base.properties.widthPx = 240;
   }
 
+  if (type === "drawSquare") {
+    base.properties.label = "Square";
+    base.properties.widthPx = 160;
+    base.properties.heightPx = 160;
+  }
+
+  if (type === "drawCircle") {
+    base.properties.label = "Circle";
+    base.properties.widthPx = 160;
+    base.properties.heightPx = 160;
+  }
+
+  if (type === "drawLine") {
+    base.properties.label = "Line";
+    base.properties.widthPx = 220;
+    base.properties.heightPx = 48;
+  }
+
   return base;
 };
 

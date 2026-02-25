@@ -95,6 +95,16 @@ export const BuilderApp = () => {
               },
             }))
           }
+          onResizeElement={(elementId, widthPx, heightPx) =>
+            updateElement(elementId, (element) => ({
+              ...element,
+              properties: {
+                ...element.properties,
+                widthPx,
+                heightPx,
+              },
+            }))
+          }
           onValueChange={setElementValue}
           onButtonClick={triggerButton}
         />

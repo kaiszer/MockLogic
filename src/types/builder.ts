@@ -8,7 +8,10 @@ export type UIElementType =
   | "label"
   | "container"
   | "table"
-  | "pageNavigation";
+  | "pageNavigation"
+  | "drawSquare"
+  | "drawCircle"
+  | "drawLine";
 
 export type TextDataType = "text" | "number" | "email" | "custom";
 export type VirtualState = "none" | "hasValue" | "empty";

@@ -7,12 +7,16 @@ interface CanvasProps {
   runtime: RuntimeState;
   onSelect: (elementId: string) => void;
   onMoveElement: (elementId: string, x: number, y: number) => void;
+  onResizeElement: (elementId: string, widthPx: number, heightPx: number) => void;
   onValueChange: (elementId: string, value: string | number | boolean) => void;
   onButtonClick: (elementId: string) => void;
 }
 
 const CANVAS_WIDTH = 1920;
 const CANVAS_HEIGHT = 1200;
+
+const isDrawElement = (element: UIElement) =>
+  element.type === "drawSquare" || element.type === "drawCircle" || element.type === "drawLine";
 
 const resolveVisibility = (element: UIElement, runtime: RuntimeState) => {
   const override = runtime.elementOverrides[element.id];
@@ -170,6 +174,18 @@ const renderElement = (
     );
   }
 
+  if (element.type === "drawSquare") {
+    return <div className="h-full w-full rounded-none border-2 border-black bg-transparent" />;
+  }
+
+  if (element.type === "drawCircle") {
+    return <div className="h-full w-full rounded-full border-2 border-black bg-transparent" />;
+  }
+
+  if (element.type === "drawLine") {
+    return <div className="mt-[50%] h-[2px] w-full bg-black" />;
+  }
+
   return null;
 };
 
@@ -179,11 +195,20 @@ export const Canvas = ({
   runtime,
   onSelect,
   onMoveElement,
+  onResizeElement,
   onValueChange,
   onButtonClick,
 }: CanvasProps) => {
   const [zoom, setZoom] = useState(1);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [resizingId, setResizingId] = useState<string | null>(null);
+  const [resizeStart, setResizeStart] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    widthPx: number;
+    heightPx: number;
+  } | null>(null);
   const [dragOffsets, setDragOffsets] = useState<Record<string, { x: number; y: number }>>({});
 
   const orderedElements = useMemo(
@@ -197,6 +222,10 @@ export const Canvas = ({
   };
 
   const startDrag = (event: React.MouseEvent, element: UIElement) => {
+    if (resizingId) {
+      return;
+    }
+
     event.stopPropagation();
     onSelect(element.id);
 
@@ -211,7 +240,33 @@ export const Canvas = ({
     }));
   };
 
+  const startResize = (event: React.MouseEvent, element: UIElement) => {
+    event.stopPropagation();
+    onSelect(element.id);
+
+    setResizingId(element.id);
+    setResizeStart({
+      id: element.id,
+      x: event.clientX,
+      y: event.clientY,
+      widthPx: element.properties.widthPx ?? 160,
+      heightPx: element.properties.heightPx ?? 160,
+    });
+  };
+
   const onCanvasMouseMove = (event: React.MouseEvent) => {
+    if (resizeStart && resizingId) {
+      const deltaX = (event.clientX - resizeStart.x) / zoom;
+      const deltaY = (event.clientY - resizeStart.y) / zoom;
+
+      onResizeElement(
+        resizeStart.id,
+        Math.max(40, Math.round(resizeStart.widthPx + deltaX)),
+        Math.max(40, Math.round(resizeStart.heightPx + deltaY)),
+      );
+      return;
+    }
+
     if (!draggingId) {
       return;
     }
@@ -232,6 +287,8 @@ export const Canvas = ({
 
   const stopDrag = () => {
     setDraggingId(null);
+    setResizingId(null);
+    setResizeStart(null);
   };
 
   return (
@@ -293,6 +350,7 @@ export const Canvas = ({
               }
 
               const isSelected = selectedElementId === element.id;
+              const isDraw = isDrawElement(element);
 
               return (
                 <article
@@ -304,7 +362,8 @@ export const Canvas = ({
                     left: element.properties.x ?? 40,
                     top: element.properties.y ?? 40,
                     width: element.properties.widthPx ?? 260,
-                    minHeight: element.properties.heightPx ?? 72,
+                    minHeight: isDraw ? undefined : (element.properties.heightPx ?? 72),
+                    height: isDraw ? (element.properties.heightPx ?? 160) : undefined,
                     zIndex: element.properties.zIndex ?? 1,
                   }}
                   onMouseDown={(event) => startDrag(event, element)}
@@ -313,11 +372,21 @@ export const Canvas = ({
                     onSelect(element.id);
                   }}
                 >
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[10px] uppercase tracking-wide text-zinc-500">{element.type}</span>
-                    <span className="text-[10px] text-zinc-400">{element.id}</span>
-                  </div>
+                  {!isDraw ? (
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[10px] uppercase tracking-wide text-zinc-500">{element.type}</span>
+                    </div>
+                  ) : null}
                   {renderElement(element, runtime, onValueChange, onButtonClick)}
+
+                  {isDraw && isSelected ? (
+                    <button
+                      type="button"
+                      aria-label="Resize"
+                      className="absolute bottom-1 right-1 h-3 w-3 cursor-nwse-resize rounded-sm border border-zinc-500 bg-white"
+                      onMouseDown={(event) => startResize(event, element)}
+                    />
+                  ) : null}
                 </article>
               );
             })

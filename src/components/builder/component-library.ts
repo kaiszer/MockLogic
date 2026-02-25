@@ -1,6 +1,6 @@
 import type { UIElementType } from "@/types/builder";
 
-export const componentLibrary: Array<{ type: UIElementType; label: string }> = [
+export const componentsLibrary: Array<{ type: UIElementType; label: string }> = [
   { type: "textbox", label: "Textbox" },
   { type: "numberInput", label: "Number Input" },
   { type: "dropdown", label: "Dropdown / Combobox" },
@@ -11,4 +11,10 @@ export const componentLibrary: Array<{ type: UIElementType; label: string }> = [
   { type: "container", label: "Container / Section" },
   { type: "table", label: "Simple Table" },
   { type: "pageNavigation", label: "Page Navigation" },
+];
+
+export const drawLibrary: Array<{ type: UIElementType; label: string }> = [
+  { type: "drawSquare", label: "Square" },
+  { type: "drawCircle", label: "Circle" },
+  { type: "drawLine", label: "Line" },
 ];
