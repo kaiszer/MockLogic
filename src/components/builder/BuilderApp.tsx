@@ -23,6 +23,7 @@ export const BuilderApp = () => {
     triggerButton,
     addRuleToElement,
     addPage,
+    deletePage,
     setActivePage,
     importProject,
     dismissAlert,
@@ -71,6 +72,7 @@ export const BuilderApp = () => {
         activePageId={state.project.activePageId}
         onSelect={setActivePage}
         onAddPage={addPage}
+        onDeletePage={deletePage}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -95,11 +97,13 @@ export const BuilderApp = () => {
               },
             }))
           }
-          onResizeElement={(elementId, widthPx, heightPx) =>
+          onResizeElement={(elementId, x, y, widthPx, heightPx) =>
             updateElement(elementId, (element) => ({
               ...element,
               properties: {
                 ...element.properties,
+                x,
+                y,
                 widthPx,
                 heightPx,
               },

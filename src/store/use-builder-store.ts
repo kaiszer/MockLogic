@@ -257,6 +257,37 @@ export const useBuilderStore = () => {
     }));
   };
 
+  const deletePage = (pageId: string) => {
+    setState((current) => {
+      if (current.project.pages.length <= 1) {
+        return current;
+      }
+
+      const pageIndex = current.project.pages.findIndex((page) => page.id === pageId);
+      if (pageIndex === -1) {
+        return current;
+      }
+
+      const nextPages = current.project.pages.filter((page) => page.id !== pageId);
+
+      let nextActivePageId = current.project.activePageId;
+      if (current.project.activePageId === pageId) {
+        const fallbackPage = nextPages[Math.max(0, pageIndex - 1)] ?? nextPages[0];
+        nextActivePageId = fallbackPage.id;
+      }
+
+      return {
+        ...current,
+        selectedElementId: null,
+        project: {
+          ...current.project,
+          pages: nextPages,
+          activePageId: nextActivePageId,
+        },
+      };
+    });
+  };
+
   const importProject = (project: ProjectModel) => {
     setState({
       project,
@@ -289,6 +320,7 @@ export const useBuilderStore = () => {
     triggerButton,
     addRuleToElement,
     addPage,
+    deletePage,
     setActivePage,
     importProject,
     dismissAlert,

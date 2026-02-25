@@ -7,7 +7,13 @@ interface CanvasProps {
   runtime: RuntimeState;
   onSelect: (elementId: string) => void;
   onMoveElement: (elementId: string, x: number, y: number) => void;
-  onResizeElement: (elementId: string, widthPx: number, heightPx: number) => void;
+  onResizeElement: (
+    elementId: string,
+    x: number,
+    y: number,
+    widthPx: number,
+    heightPx: number,
+  ) => void;
   onValueChange: (elementId: string, value: string | number | boolean) => void;
   onButtonClick: (elementId: string) => void;
 }
@@ -17,6 +23,23 @@ const CANVAS_HEIGHT = 1200;
 
 const isDrawElement = (element: UIElement) =>
   element.type === "drawSquare" || element.type === "drawCircle" || element.type === "drawLine";
+
+type SquareHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+type CircleHandle = "n" | "e" | "s" | "w";
+type LineHandle = "start" | "end";
+type DrawHandle = SquareHandle | CircleHandle | LineHandle;
+
+type ResizeState = {
+  id: string;
+  type: UIElement["type"];
+  handle: DrawHandle;
+  startClientX: number;
+  startClientY: number;
+  startX: number;
+  startY: number;
+  startWidth: number;
+  startHeight: number;
+};
 
 const resolveVisibility = (element: UIElement, runtime: RuntimeState) => {
   const override = runtime.elementOverrides[element.id];
@@ -183,7 +206,11 @@ const renderElement = (
   }
 
   if (element.type === "drawLine") {
-    return <div className="mt-[50%] h-[2px] w-full bg-black" />;
+    return (
+      <div className="relative h-full w-full">
+        <div className="absolute left-0 right-0 top-1/2 h-[2px] -translate-y-1/2 bg-black" />
+      </div>
+    );
   }
 
   return null;
@@ -201,14 +228,7 @@ export const Canvas = ({
 }: CanvasProps) => {
   const [zoom, setZoom] = useState(1);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [resizingId, setResizingId] = useState<string | null>(null);
-  const [resizeStart, setResizeStart] = useState<{
-    id: string;
-    x: number;
-    y: number;
-    widthPx: number;
-    heightPx: number;
-  } | null>(null);
+  const [resizing, setResizing] = useState<ResizeState | null>(null);
   const [dragOffsets, setDragOffsets] = useState<Record<string, { x: number; y: number }>>({});
 
   const orderedElements = useMemo(
@@ -222,7 +242,7 @@ export const Canvas = ({
   };
 
   const startDrag = (event: React.MouseEvent, element: UIElement) => {
-    if (resizingId) {
+    if (resizing) {
       return;
     }
 
@@ -240,29 +260,156 @@ export const Canvas = ({
     }));
   };
 
-  const startResize = (event: React.MouseEvent, element: UIElement) => {
+  const startResize = (event: React.MouseEvent, element: UIElement, handle: DrawHandle) => {
     event.stopPropagation();
     onSelect(element.id);
 
-    setResizingId(element.id);
-    setResizeStart({
+    setResizing({
       id: element.id,
-      x: event.clientX,
-      y: event.clientY,
-      widthPx: element.properties.widthPx ?? 160,
-      heightPx: element.properties.heightPx ?? 160,
+      type: element.type,
+      handle,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startX: element.properties.x ?? 40,
+      startY: element.properties.y ?? 40,
+      startWidth: element.properties.widthPx ?? 160,
+      startHeight: element.properties.heightPx ?? 160,
     });
   };
 
+  const resizeSquare = (state: ResizeState, deltaX: number, deltaY: number) => {
+    const minSize = 24;
+    let x = state.startX;
+    let y = state.startY;
+    let width = state.startWidth;
+    let height = state.startHeight;
+
+    if (["e", "ne", "se"].includes(state.handle)) {
+      width = state.startWidth + deltaX;
+    }
+
+    if (["s", "se", "sw"].includes(state.handle)) {
+      height = state.startHeight + deltaY;
+    }
+
+    if (["w", "nw", "sw"].includes(state.handle)) {
+      x = state.startX + deltaX;
+      width = state.startWidth - deltaX;
+    }
+
+    if (["n", "nw", "ne"].includes(state.handle)) {
+      y = state.startY + deltaY;
+      height = state.startHeight - deltaY;
+    }
+
+    if (width < minSize) {
+      if (["w", "nw", "sw"].includes(state.handle)) {
+        x -= minSize - width;
+      }
+      width = minSize;
+    }
+
+    if (height < minSize) {
+      if (["n", "nw", "ne"].includes(state.handle)) {
+        y -= minSize - height;
+      }
+      height = minSize;
+    }
+
+    return { x, y, width, height };
+  };
+
+  const resizeCircle = (state: ResizeState, deltaX: number, deltaY: number) => {
+    const minSize = 24;
+    const right = state.startX + state.startWidth;
+    const bottom = state.startY + state.startHeight;
+
+    let size = state.startWidth;
+    let x = state.startX;
+    let y = state.startY;
+
+    if (state.handle === "e") {
+      size = state.startWidth + deltaX;
+      x = state.startX;
+      y = state.startY;
+    }
+
+    if (state.handle === "w") {
+      size = state.startWidth - deltaX;
+      x = right - size;
+      y = state.startY;
+    }
+
+    if (state.handle === "s") {
+      size = state.startWidth + deltaY;
+      x = state.startX;
+      y = state.startY;
+    }
+
+    if (state.handle === "n") {
+      size = state.startWidth - deltaY;
+      x = state.startX;
+      y = bottom - size;
+    }
+
+    size = Math.max(minSize, size);
+
+    if (state.handle === "w") {
+      x = right - size;
+    }
+
+    if (state.handle === "n") {
+      y = bottom - size;
+    }
+
+    return { x, y, width: size, height: size };
+  };
+
+  const resizeLine = (state: ResizeState, deltaX: number) => {
+    const minWidth = 24;
+    const right = state.startX + state.startWidth;
+
+    let width = state.startWidth;
+    let x = state.startX;
+
+    if (state.handle === "end") {
+      width = Math.max(minWidth, state.startWidth + deltaX);
+    }
+
+    if (state.handle === "start") {
+      width = Math.max(minWidth, state.startWidth - deltaX);
+      x = right - width;
+    }
+
+    return {
+      x,
+      y: state.startY,
+      width,
+      height: state.startHeight,
+    };
+  };
+
   const onCanvasMouseMove = (event: React.MouseEvent) => {
-    if (resizeStart && resizingId) {
-      const deltaX = (event.clientX - resizeStart.x) / zoom;
-      const deltaY = (event.clientY - resizeStart.y) / zoom;
+    if (resizing) {
+      const deltaX = (event.clientX - resizing.startClientX) / zoom;
+      const deltaY = (event.clientY - resizing.startClientY) / zoom;
+
+      let next: { x: number; y: number; width: number; height: number };
+
+      if (resizing.type === "drawSquare") {
+        next = resizeSquare(resizing, deltaX, deltaY);
+      } else if (resizing.type === "drawCircle") {
+        next = resizeCircle(resizing, deltaX, deltaY);
+      } else {
+        next = resizeLine(resizing, deltaX);
+      }
 
       onResizeElement(
-        resizeStart.id,
-        Math.max(40, Math.round(resizeStart.widthPx + deltaX)),
-        Math.max(40, Math.round(resizeStart.heightPx + deltaY)),
+        resizing.id,
+        Math.max(0, Math.round(next.x)),
+        Math.max(0, Math.round(next.y)),
+        Math.max(24, Math.round(next.width)),
+        Math.max(2, Math.round(next.height)),
       );
       return;
     }
@@ -287,8 +434,66 @@ export const Canvas = ({
 
   const stopDrag = () => {
     setDraggingId(null);
-    setResizingId(null);
-    setResizeStart(null);
+    setResizing(null);
+  };
+
+  const drawHandles = (element: UIElement) => {
+    if (element.type === "drawSquare") {
+      const squareHandles: Array<{ key: SquareHandle; style: string; cursor: string }> = [
+        { key: "nw", style: "left-[-6px] top-[-6px]", cursor: "cursor-nwse-resize" },
+        { key: "n", style: "left-1/2 top-[-6px] -translate-x-1/2", cursor: "cursor-ns-resize" },
+        { key: "ne", style: "right-[-6px] top-[-6px]", cursor: "cursor-nesw-resize" },
+        { key: "e", style: "right-[-6px] top-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+        { key: "se", style: "bottom-[-6px] right-[-6px]", cursor: "cursor-nwse-resize" },
+        { key: "s", style: "bottom-[-6px] left-1/2 -translate-x-1/2", cursor: "cursor-ns-resize" },
+        { key: "sw", style: "bottom-[-6px] left-[-6px]", cursor: "cursor-nesw-resize" },
+        { key: "w", style: "left-[-6px] top-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+      ];
+
+      return squareHandles.map((handle) => (
+        <button
+          key={handle.key}
+          type="button"
+          aria-label={`Resize ${handle.key}`}
+          className={`absolute h-3 w-3 rounded-full border border-zinc-700 bg-white ${handle.style} ${handle.cursor}`}
+          onMouseDown={(event) => startResize(event, element, handle.key)}
+        />
+      ));
+    }
+
+    if (element.type === "drawCircle") {
+      const circleHandles: Array<{ key: CircleHandle; style: string; cursor: string }> = [
+        { key: "n", style: "left-1/2 top-[-6px] -translate-x-1/2", cursor: "cursor-ns-resize" },
+        { key: "e", style: "right-[-6px] top-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+        { key: "s", style: "bottom-[-6px] left-1/2 -translate-x-1/2", cursor: "cursor-ns-resize" },
+        { key: "w", style: "left-[-6px] top-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+      ];
+
+      return circleHandles.map((handle) => (
+        <button
+          key={handle.key}
+          type="button"
+          aria-label={`Resize ${handle.key}`}
+          className={`absolute h-3 w-3 rounded-full border border-zinc-700 bg-white ${handle.style} ${handle.cursor}`}
+          onMouseDown={(event) => startResize(event, element, handle.key)}
+        />
+      ));
+    }
+
+    const lineHandles: Array<{ key: LineHandle; style: string; cursor: string }> = [
+      { key: "start", style: "left-[-6px] top-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+      { key: "end", style: "right-[-6px] top-1/2 -translate-y-1/2", cursor: "cursor-ew-resize" },
+    ];
+
+    return lineHandles.map((handle) => (
+      <button
+        key={handle.key}
+        type="button"
+        aria-label={`Resize ${handle.key}`}
+        className={`absolute h-3 w-3 rounded-full border border-zinc-700 bg-white ${handle.style} ${handle.cursor}`}
+        onMouseDown={(event) => startResize(event, element, handle.key)}
+      />
+    ));
   };
 
   return (
@@ -355,9 +560,7 @@ export const Canvas = ({
               return (
                 <article
                   key={element.id}
-                  className={`absolute rounded-lg border bg-white/95 p-3 shadow-sm ${
-                    isSelected ? "border-blue-500 ring-2 ring-blue-200" : "border-zinc-300"
-                  } ${draggingId === element.id ? "cursor-grabbing" : "cursor-grab"}`}
+                  className={`absolute p-0 ${draggingId === element.id ? "cursor-grabbing" : "cursor-grab"}`}
                   style={{
                     left: element.properties.x ?? 40,
                     top: element.properties.y ?? 40,
@@ -372,21 +575,9 @@ export const Canvas = ({
                     onSelect(element.id);
                   }}
                 >
-                  {!isDraw ? (
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-[10px] uppercase tracking-wide text-zinc-500">{element.type}</span>
-                    </div>
-                  ) : null}
                   {renderElement(element, runtime, onValueChange, onButtonClick)}
 
-                  {isDraw && isSelected ? (
-                    <button
-                      type="button"
-                      aria-label="Resize"
-                      className="absolute bottom-1 right-1 h-3 w-3 cursor-nwse-resize rounded-sm border border-zinc-500 bg-white"
-                      onMouseDown={(event) => startResize(event, element)}
-                    />
-                  ) : null}
+                  {isDraw && isSelected ? drawHandles(element) : null}
                 </article>
               );
             })

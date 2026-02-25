@@ -64,8 +64,11 @@ export const RightPanel = ({
       </div>
 
       <div className="mt-4 space-y-4">
-        <section className="space-y-2 rounded-md border border-zinc-200 p-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Visual</h3>
+        <details open className="rounded-md border border-zinc-200 p-3">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            Visual
+          </summary>
+          <div className="mt-3 space-y-2">
           <label className="block text-xs text-zinc-600">Label</label>
           <input
             className="w-full rounded-md border border-zinc-300 px-2 py-1 text-sm"
@@ -275,10 +278,14 @@ export const RightPanel = ({
               />
             </div>
           </div>
-        </section>
+          </div>
+        </details>
 
-        <section className="space-y-2 rounded-md border border-zinc-200 p-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Validation</h3>
+        <details open className="rounded-md border border-zinc-200 p-3">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            Validation
+          </summary>
+          <div className="mt-3 space-y-2">
           <label className="flex items-center gap-2 text-xs text-zinc-600">
             <input
               type="checkbox"
@@ -357,11 +364,16 @@ export const RightPanel = ({
             <option value="hasValue">Simulate has value</option>
             <option value="empty">Simulate empty</option>
           </select>
-        </section>
+          </div>
+        </details>
 
-        <section className="space-y-3 rounded-md border border-zinc-200 p-3">
+        <details open className="rounded-md border border-zinc-200 p-3">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            Logic Rules
+          </summary>
+          <div className="mt-3 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Logic Rules</h3>
+            <span className="text-xs text-zinc-500">Configura reglas condicionales</span>
             <button
               type="button"
               onClick={() => onAddRule(selectedElement.id)}
@@ -378,23 +390,37 @@ export const RightPanel = ({
               const action = rule.actions[0] ?? { type: "show" as const };
               return (
                 <div key={rule.id} className="space-y-2 rounded-md border border-zinc-200 p-2">
-                  <input
-                    className="w-full rounded border border-zinc-300 px-2 py-1 text-xs"
-                    value={rule.name}
-                    onChange={(event) =>
-                      onUpdateElement(selectedElement.id, (element) => ({
-                        ...element,
-                        logic: element.logic.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? {
-                                ...item,
-                                name: event.target.value,
-                              }
-                            : item,
-                        ),
-                      }))
-                    }
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      className="w-full rounded border border-zinc-300 px-2 py-1 text-xs"
+                      value={rule.name}
+                      onChange={(event) =>
+                        onUpdateElement(selectedElement.id, (element) => ({
+                          ...element,
+                          logic: element.logic.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? {
+                                  ...item,
+                                  name: event.target.value,
+                                }
+                              : item,
+                          ),
+                        }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="rounded border border-rose-300 px-2 py-1 text-[10px] text-rose-600 hover:bg-rose-50"
+                      onClick={() =>
+                        onUpdateElement(selectedElement.id, (element) => ({
+                          ...element,
+                          logic: element.logic.filter((item) => item.id !== rule.id),
+                        }))
+                      }
+                    >
+                      Eliminar
+                    </button>
+                  </div>
 
                   <label className="block text-xs text-zinc-600">If source</label>
                   <select
@@ -575,7 +601,8 @@ export const RightPanel = ({
               );
             })
           )}
-        </section>
+          </div>
+        </details>
 
         {selectedElement.type === "button" && (
           <section className="space-y-3 rounded-md border border-zinc-200 p-3">
